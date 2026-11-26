@@ -42,9 +42,9 @@
     "owner": "Administrator",
     "modified_by": "Administrator",
     "read": 1,
-    "write": 1,
-    "create": 1,
-    "submit": 1,
-    "cancel": 1
+    "write": 0,
+    "create": 0,
+    "submit": 0,
+    "cancel": 0
   }
 ]

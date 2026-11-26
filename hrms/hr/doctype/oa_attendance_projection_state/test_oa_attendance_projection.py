@@ -2,6 +2,7 @@ import json
 from unittest.mock import patch
 
 import frappe
+import frappe.client
 from frappe.model.document import Document
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, getdate, nowdate
@@ -77,6 +78,29 @@ class TestOAAttendanceProjection(FrappeTestCase):
 		_validate_request({"source": SOURCE, "facts": [fact]})
 		self.assertEqual(_project_fact(fact)["result"], "APPLIED")
 		frappe.db.rollback()
+
+	def test_integration_rest_attendance_is_read_only(self):
+		user = "oa-attendance-integration@example.com"
+		frappe.set_user(user)
+		try:
+			self.assertTrue(frappe.has_permission("Attendance", "read"))
+			for permission in ("write", "create", "submit", "cancel"):
+				self.assertFalse(frappe.has_permission("Attendance", permission))
+			with self.assertRaises(frappe.PermissionError):
+				frappe.client.insert(json.dumps({
+					"doctype": "Attendance", "employee": self.employee, "attendance_date": str(self.day),
+					"status": "On Leave", "company": "My Company", "docstatus": 0,
+				}))
+			result = _project_fact(self.fact())
+			self.assertEqual(result["result"], "APPLIED")
+			self.assertEqual(frappe.db.get_value("Attendance", result["attendance"], "docstatus"), 1)
+			with self.assertRaises(frappe.PermissionError):
+				frappe.client.cancel("Attendance", result["attendance"])
+			cancel = self.fact(state="NONE", expected=self.expected())
+			self.assertEqual(_project_fact(cancel)["result"], "APPLIED")
+			self.assertEqual(frappe.db.get_value("Attendance", result["attendance"], "docstatus"), 2)
+		finally:
+			frappe.set_user("Administrator")
 
 	def test_half_day_persists_reload_and_normal_save(self):
 		result = _project_fact(self.fact())
