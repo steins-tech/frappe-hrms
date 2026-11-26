@@ -1,4 +1,5 @@
 [pre_model_sync]
+hrms.patches.v1_0.ensure_oa_projection_constraints_v2
 hrms.patches.v15_0.check_version_compatibility_with_frappe #2023-06-27
 hrms.patches.v16_0.merge_interview_round_with_interview_type
 hrms.patches.v16_0.make_people_workspace_sidebar_standard

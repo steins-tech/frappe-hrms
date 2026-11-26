@@ -1,0 +1,12 @@
+[
+  {
+    "docstatus": 0,
+    "doctype": "Role",
+    "name": "OA Attendance Integration",
+    "role_name": "OA Attendance Integration",
+    "desk_access": 0,
+    "disabled": 0,
+    "owner": "Administrator",
+    "modified_by": "Administrator"
+  }
+]

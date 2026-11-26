@@ -189,6 +189,11 @@ class Attendance(Document):
 			frappe.throw(_("Cannot mark attendance for an Inactive employee {0}").format(self.employee))
 
 	def check_leave_record(self):
+		# OA projections deliberately bypass Leave Application linking and native
+		# half-day normalization. Every other Attendance validation still runs.
+		if self.custom_oa_source == "DINGTALK_OA":
+			return
+
 		LeaveApplication = frappe.qb.DocType("Leave Application")
 		leave_record = (
 			frappe.qb.from_(LeaveApplication)
