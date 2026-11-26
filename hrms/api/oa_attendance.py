@@ -83,11 +83,12 @@ def _validate_request(payload):
 		if not employee or not frappe.db.exists("Employee", employee):
 			frappe.throw(_("Invalid employee"), frappe.ValidationError)
 		frappe.has_permission("Employee", "read", doc=employee, throw=True)
-		emp = frappe.db.get_value("Employee", employee, ["status", "date_of_joining"], as_dict=True)
-		if emp.status != "Active" or (emp.date_of_joining and day < getdate(emp.date_of_joining)):
+		emp = frappe.db.get_value("Employee", employee,
+			["date_of_joining", "relieving_date"], as_dict=True)
+		if ((emp.date_of_joining and day < getdate(emp.date_of_joining))
+			or (emp.relieving_date and day > getdate(emp.relieving_date))):
 			frappe.throw(_("Employee is not active on the attendance date"), frappe.ValidationError)
-		age = (today - day).days
-		if day > today or age > MAX_BACKFILL_DAYS:
+		if abs((today - day).days) > MAX_BACKFILL_DAYS:
 			frappe.throw(_("Attendance date is outside the projection window"), frappe.ValidationError)
 		key = (employee, day)
 		if key in keys:
@@ -155,7 +156,7 @@ def _cas_attendance(name, expected, values, fingerprint, desired_hash, projected
 	sets = []
 	params = []
 	if cancel:
-		sets.append("docstatus=2")
+		sets.append("modified=NOW()")
 	else:
 		for key, value in values.items():
 			if key.startswith("_"):
@@ -188,6 +189,21 @@ def _cas_attendance(name, expected, values, fingerprint, desired_hash, projected
 	return frappe.db._cursor.rowcount == 1
 
 
+def _response(employee, day, state, current, result, attendance=None):
+	return {
+		"employee": employee, "attendance_date": str(day), "result": result,
+		"attendance": attendance if attendance is not None else state.attendance,
+		"current": {
+			"source_instance_id": current["source_instance_id"],
+			"source_revision": current["source_revision"],
+			"desired_hash": current["desired_hash"],
+			"fingerprint": current["fingerprint"],
+			"attendance": attendance if attendance is not None else state.attendance,
+			"docstatus": current["docstatus"],
+		},
+	}
+
+
 def _project_fact(fact):
 	employee, day = fact["employee"], getdate(fact["attendance_date"])
 	# Employee row lock serializes first insert for this employee/date across workers.
@@ -195,13 +211,13 @@ def _project_fact(fact):
 	state = _lock_state(employee, day)
 	expected = fact["expected"]
 	current = _expected({"source_instance_id": state.source_instance_id,
-		"source_revision": state.source_revision, "desired_hash": state.desired_hash,
+		"source_revision": state.source_revision or None, "desired_hash": state.desired_hash,
 		"fingerprint": state.fingerprint, "docstatus": state.attendance_docstatus if state.attendance else None})
 	if not state.attendance:
 		current = {key: None for key in current}
 	if not _matches(current, expected):
 		_record_result(state, "STALE_EXPECTED")
-		return {"employee": employee, "attendance_date": str(day), "result": "STALE_EXPECTED"}
+		return _response(employee, day, state, current, "STALE_EXPECTED")
 
 	rows = _lock_attendance(employee, day)
 	desired = fact["desired"]
@@ -236,7 +252,7 @@ def _project_fact(fact):
 		or (desired["state"] != "NONE" and attendance)
 	):
 		_record_result(state, "NOOP")
-		return {"employee": employee, "attendance_date": str(day), "result": "NOOP"}
+		return _response(employee, day, state, current, "NOOP")
 
 	projected_at = frappe.utils.now_datetime()
 	values = None
@@ -253,6 +269,14 @@ def _project_fact(fact):
 			desired["desired_hash"], projected_at, cancel=desired["state"] == "NONE"):
 			_record_result(state, "SKIPPED_CONFLICT")
 			return {"employee": employee, "attendance_date": str(day), "result": "SKIPPED_CONFLICT"}
+		if desired["state"] == "NONE":
+			doc = frappe.get_doc("Attendance", attendance.name)
+			if doc.docstatus != 1:
+				_record_result(state, "SKIPPED_CONFLICT")
+				return {"employee": employee, "attendance_date": str(day), "result": "SKIPPED_CONFLICT"}
+			doc.flags.ignore_permissions = True
+			doc.cancel()
+			attendance = doc
 	else:
 		if desired["state"] == "NONE":
 			pass
@@ -271,18 +295,25 @@ def _project_fact(fact):
 			doc.submit()
 			attendance = doc
 
-	values = {
+	state_values = {
 		"desired_state": desired["state"], "desired_hash": desired["desired_hash"],
-		"source_instance_id": desired.get("source_instance_id"), "source_revision": desired.get("source_revision"),
+		"source_instance_id": desired.get("source_instance_id"), "source_revision": desired.get("source_revision") or 0,
 		"fingerprint": (fingerprint if fingerprint is not None else state.fingerprint), "attendance": attendance.name if attendance else None,
 		"attendance_docstatus": (2 if desired["state"] == "NONE" else attendance.docstatus) if attendance else 0,
 		"last_result": "APPLIED", "last_error": None, "last_applied_at": projected_at,
 	}
 	if isinstance(state, Document):
-		state.db_set(values)
+		state.db_set(state_values)
 	else:
-		frappe.db.set_value("OA Attendance Projection State", state.name, values)
-	return {"employee": employee, "attendance_date": str(day), "result": "APPLIED", "attendance": attendance.name if attendance else state.attendance}
+		frappe.db.set_value("OA Attendance Projection State", state.name, state_values)
+	current = _expected({
+		"source_instance_id": desired.get("source_instance_id"),
+		"source_revision": desired.get("source_revision"),
+		"desired_hash": desired["desired_hash"],
+		"fingerprint": state_values["fingerprint"],
+		"docstatus": attendance.docstatus if attendance else None,
+	})
+	return _response(employee, day, state, current, "APPLIED", attendance=attendance.name if attendance else None)
 
 
 @frappe.whitelist(methods=["POST"])

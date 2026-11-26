@@ -1,10 +1,13 @@
 import json
+from unittest.mock import patch
 
 import frappe
+from frappe.model.document import Document
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, getdate, nowdate
 
-from hrms.api.oa_attendance import SOURCE, _fingerprint, _native_values, _project_fact
+from hrms.api.oa_attendance import SOURCE, _fingerprint, _native_values, _project_fact, _validate_request
+from hrms.hr.doctype.attendance.attendance import Attendance
 
 
 class TestOAAttendanceProjection(FrappeTestCase):
@@ -34,8 +37,46 @@ class TestOAAttendanceProjection(FrappeTestCase):
 	def expected(self):
 		state = frappe.get_doc("OA Attendance Projection State", {
 			"employee": self.employee, "attendance_date": self.day, "source": SOURCE})
-		return {key: state.get(key) for key in ("source_instance_id", "source_revision", "desired_hash", "fingerprint")} | {
+		return {key: state.get(key) for key in ("source_instance_id", "desired_hash", "fingerprint")} | {
+			"source_revision": state.source_revision or None,
 			"docstatus": state.attendance_docstatus if state.attendance else None}
+
+	def assert_current(self, result):
+		self.assertEqual(set(result["current"]), {"source_instance_id", "source_revision",
+			"desired_hash", "fingerprint", "attendance", "docstatus"})
+		self.assertEqual(result["current"]["attendance"], result["attendance"])
+
+	def test_full_current_state_and_stale_refresh(self):
+		first = _project_fact(self.fact())
+		self.assert_current(first)
+		self.assertEqual((first["current"]["source_instance_id"], first["current"]["source_revision"],
+			first["current"]["docstatus"]), ("instance-1", 1, 1))
+		self.assertTrue(first["current"]["fingerprint"])
+		retry = _project_fact(self.fact(expected=self.expected()))
+		self.assertEqual(retry["result"], "NOOP")
+		self.assert_current(retry)
+		self.assertEqual(retry["current"], first["current"])
+		stale = _project_fact(self.fact(revision=2, expected={key: None for key in self.expected()}))
+		self.assertEqual(stale["result"], "STALE_EXPECTED")
+		self.assert_current(stale)
+		refresh = {key: stale["current"][key] for key in
+			("source_instance_id", "source_revision", "desired_hash", "fingerprint", "docstatus")}
+		self.assertEqual(refresh, self.expected())
+
+	def test_future_date_within_horizon(self):
+		fact = self.fact()
+		fact["attendance_date"] = str(add_days(nowdate(), 30))
+		_validate_request({"source": SOURCE, "facts": [fact]})
+		self.assertEqual(_project_fact(fact)["result"], "APPLIED")
+		frappe.db.rollback()
+
+	def test_historical_employment_ignores_current_status(self):
+		frappe.db.set_value("Employee", self.employee, {
+			"status": "Left", "date_of_joining": add_days(self.day, -30), "relieving_date": add_days(self.day, 30)})
+		fact = self.fact()
+		_validate_request({"source": SOURCE, "facts": [fact]})
+		self.assertEqual(_project_fact(fact)["result"], "APPLIED")
+		frappe.db.rollback()
 
 	def test_half_day_persists_reload_and_normal_save(self):
 		result = _project_fact(self.fact())
@@ -65,7 +106,16 @@ class TestOAAttendanceProjection(FrappeTestCase):
 		stale = self.fact(state="HALF_DAY_PM", revision=2, expected={key: None for key in fact["expected"]})
 		self.assertEqual(_project_fact(stale)["result"], "STALE_EXPECTED")
 		cancel = self.fact(state="NONE", expected=self.expected())
-		self.assertEqual(_project_fact(cancel)["result"], "APPLIED")
+		original_cancel = Document.cancel
+		original_on_cancel = Attendance.on_cancel
+		with patch.object(Document, "cancel", autospec=True, side_effect=original_cancel) as cancel_workflow, \
+			patch.object(Attendance, "on_cancel", autospec=True, side_effect=original_on_cancel) as on_cancel:
+			cancel_result = _project_fact(cancel)
+			cancel_workflow.assert_called_once()
+			on_cancel.assert_called_once()
+		self.assertEqual(cancel_result["result"], "APPLIED")
+		self.assert_current(cancel_result)
+		self.assertEqual(cancel_result["current"]["docstatus"], 2)
 		self.assertEqual(frappe.db.get_value("Attendance", first["attendance"], "docstatus"), 2)
 		new = self.fact(revision=2, instance="instance-2", expected=self.expected())
 		new_result = _project_fact(new)
