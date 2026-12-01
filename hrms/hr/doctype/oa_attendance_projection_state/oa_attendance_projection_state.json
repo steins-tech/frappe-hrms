@@ -1,0 +1,144 @@
+{
+  "attendance_docstatus": 0,
+  "doctype": "DocType",
+  "name": "OA Attendance Projection State",
+  "module": "HR",
+  "autoname": "UUID",
+  "naming_rule": "UUID",
+  "is_submittable": 0,
+  "istable": 0,
+  "engine": "InnoDB",
+  "field_order": [
+    "employee",
+    "attendance_date",
+    "source",
+    "desired_state",
+    "desired_hash",
+    "source_instance_id",
+    "source_revision",
+    "fingerprint",
+    "attendance",
+    "attendance_docstatus",
+    "last_result",
+    "last_error",
+    "last_applied_at"
+  ],
+  "fields": [
+    {
+      "fieldname": "employee",
+      "fieldtype": "Link",
+      "label": "Employee",
+      "in_list_view": 1,
+      "options": "Employee",
+      "reqd": 1
+    },
+    {
+      "fieldname": "attendance_date",
+      "fieldtype": "Date",
+      "label": "Attendance Date",
+      "in_list_view": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "source",
+      "fieldtype": "Data",
+      "label": "Source",
+      "in_list_view": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "desired_state",
+      "fieldtype": "Select",
+      "label": "Desired State",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "desired_hash",
+      "fieldtype": "Data",
+      "label": "Desired Hash",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "source_instance_id",
+      "fieldtype": "Data",
+      "label": "Source Instance ID",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "source_revision",
+      "fieldtype": "Int",
+      "label": "Source Revision",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "fingerprint",
+      "fieldtype": "Data",
+      "label": "Fingerprint",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "attendance",
+      "fieldtype": "Link",
+      "label": "Attendance",
+      "in_list_view": 1,
+      "options": "Attendance"
+    },
+    {
+      "fieldname": "attendance_docstatus",
+      "fieldtype": "Int",
+      "label": "Docstatus",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "last_result",
+      "fieldtype": "Data",
+      "label": "Last Result",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "last_error",
+      "fieldtype": "Small Text",
+      "label": "Last Error",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "last_applied_at",
+      "fieldtype": "Datetime",
+      "label": "Last Applied At",
+      "in_list_view": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "OA Attendance Integration",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 0,
+      "report": 1,
+      "export": 1,
+      "print": 1,
+      "email": 0,
+      "share": 0
+    },
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "report": 1,
+      "export": 1,
+      "print": 1,
+      "email": 1,
+      "share": 1
+    }
+  ],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "track_changes": 1,
+  "creation": "2026-11-26 00:00:00",
+  "modified": "2026-11-26 00:00:00",
+  "owner": "Administrator",
+  "modified_by": "Administrator"
+}

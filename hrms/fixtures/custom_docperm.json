@@ -1,0 +1,50 @@
+[
+  {
+    "docstatus": 0,
+    "doctype": "Custom DocPerm",
+    "name": "OA Attendance Projection State-OA Attendance Integration",
+    "parent": "OA Attendance Projection State",
+    "parentfield": "permissions",
+    "parenttype": "DocType",
+    "role": "OA Attendance Integration",
+    "permlevel": 0,
+    "owner": "Administrator",
+    "modified_by": "Administrator",
+    "read": 1,
+    "write": 1,
+    "create": 1,
+    "report": 1,
+    "export": 1,
+    "print": 1
+  },
+  {
+    "docstatus": 0,
+    "doctype": "Custom DocPerm",
+    "name": "Employee-OA Attendance Integration",
+    "parent": "Employee",
+    "parentfield": "permissions",
+    "parenttype": "DocType",
+    "role": "OA Attendance Integration",
+    "permlevel": 0,
+    "owner": "Administrator",
+    "modified_by": "Administrator",
+    "read": 1
+  },
+  {
+    "docstatus": 0,
+    "doctype": "Custom DocPerm",
+    "name": "Attendance-OA Attendance Integration",
+    "parent": "Attendance",
+    "parentfield": "permissions",
+    "parenttype": "DocType",
+    "role": "OA Attendance Integration",
+    "permlevel": 0,
+    "owner": "Administrator",
+    "modified_by": "Administrator",
+    "read": 1,
+    "write": 0,
+    "create": 0,
+    "submit": 0,
+    "cancel": 0
+  }
+]
