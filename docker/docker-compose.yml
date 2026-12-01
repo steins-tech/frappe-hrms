@@ -1,38 +1,90 @@
-version: "3.8" # Updated version
+# 通用编排：不包含任何宿主侧的绝对路径，换机器只需改 docker/.env（或干脆不改）。
+# 需要缓存/仓库这类「本机才有」的挂载时，另建 docker-compose.override.yml（Compose 会自动叠加）。
 services:
   mariadb:
-    image: mariadb:10.8
+    image: ${MARIADB_IMAGE:-mariadb:10.8}
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
       - --skip-character-set-client-handshake
       - --skip-innodb-read-only-compressed # Temporary fix for MariaDB 10.6
     environment:
-      MYSQL_ROOT_PASSWORD: 123
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-123}
     volumes:
       - mariadb-data:/var/lib/mysql
 
   redis:
-    image: redis:alpine
+    image: ${REDIS_IMAGE:-redis:alpine}
 
   frappe:
-    image: frappe/bench:latest
+    image: ${FRAPPE_IMAGE:-frappe/bench:latest}
     command: bash /workspace/init.sh
     environment:
-      - SHELL=/bin/bash
-      - FRAPPE_BIND_ADDR=0.0.0.0
-      - NPM_CONFIG_REGISTRY=https://registry.npmmirror.com
-      - UV_INDEX_URL=https://mirrors.cernet.edu.cn/pypi/web/simple
-      - PIP_INDEX_URL=https://mirrors.cernet.edu.cn/pypi/web/simple
+      SHELL: /bin/bash
+      FRAPPE_BIND_ADDR: ${FRAPPE_BIND_ADDR:-0.0.0.0}
+
+      # 包管理器镜像（中国网络默认走国内源）
+      NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+      NPM_CONFIG_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+      PIP_MIRROR: ${PIP_MIRROR:-https://mirrors.aliyun.com/pypi/simple/}
+      PIP_INDEX_URL: ${PIP_MIRROR:-https://mirrors.aliyun.com/pypi/simple/}
+      UV_INDEX_URL: ${PIP_MIRROR:-https://mirrors.aliyun.com/pypi/simple/}
+
+      # 可选：容器出口走宿主代理；不需要就留空
+      HTTP_PROXY: ${HTTP_PROXY_URL:-}
+      HTTPS_PROXY: ${HTTP_PROXY_URL:-}
+      NO_PROXY: localhost,127.0.0.1,mariadb,redis
+
+      # 目录约定（容器内，不需要改）
+      CACHE_DIR: ${CACHE_DIR:-/cache}
+      STAGE_DIR: ${STAGE_DIR:-/home/frappe/.bench-src}
+      BENCH_DIR: ${BENCH_DIR:-/home/frappe/frappe-bench}
+      APP_SRC_DIR: ${APP_SRC_DIR:-}
+
+      # 站点与数据库
+      SITE_NAME: ${SITE_NAME:-hrms.localhost}
+      DB_HOST: ${DB_HOST:-mariadb}
+      DB_ROOT_USER: ${DB_ROOT_USER:-root}
+      DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-123}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+      REDIS_CACHE_URL: ${REDIS_CACHE_URL:-redis://redis:6379}
+      REDIS_QUEUE_URL: ${REDIS_QUEUE_URL:-redis://redis:6379}
+      REDIS_SOCKETIO_URL: ${REDIS_SOCKETIO_URL:-redis://redis:6379}
+
+      # 装哪些 app、最后以哪个为主
+      APPLICATIONS: ${APPLICATIONS:-erpnext hrms}
+      INSTALL_APPS: ${INSTALL_APPS:-hrms}
+      PRIMARY_APP: ${PRIMARY_APP:-hrms}
+
+      # 源码来源（仓库/缓存都没有时的兜底克隆地址）
+      GIT_URL_PREFIX: ${GIT_URL_PREFIX:-}
+      GIT_DEPTH: ${GIT_DEPTH:-1}
+      FRAPPE_REPO_URL: ${FRAPPE_REPO_URL:-https://github.com/frappe/frappe}
+      FRAPPE_BRANCH: ${FRAPPE_BRANCH:-}
+      ERPNEXT_REPO_URL: ${ERPNEXT_REPO_URL:-https://github.com/frappe/erpnext}
+      ERPNEXT_BRANCH: ${ERPNEXT_BRANCH:-}
+      HRMS_REPO_URL: ${HRMS_REPO_URL:-https://github.com/frappe/hrms}
+      HRMS_BRANCH: ${HRMS_BRANCH:-}
+      PYPIKA_REPO_URL: ${PYPIKA_REPO_URL:-https://github.com/frappe/pypika}
+      PYPIKA_BRANCH: ${PYPIKA_BRANCH:-}
+      GUNICORN_REPO_URL: ${GUNICORN_REPO_URL:-https://github.com/frappe/gunicorn}
+      GUNICORN_BRANCH: ${GUNICORN_BRANCH:-}
+
+      # 行为开关
+      FORCE_RESYNC: ${FORCE_RESYNC:-0}
+      DEVELOPER_MODE: ${DEVELOPER_MODE:-1}
+      ENABLE_SCHEDULER: ${ENABLE_SCHEDULER:-1}
+      POST_SETUP_SCRIPT: ${POST_SETUP_SCRIPT:-/workspace/ensure_employee_form_customizations.py}
+      START_BENCH: ${START_BENCH:-1}
+      CHECK_ONLY: ${CHECK_ONLY:-0}
     working_dir: /home/frappe
     volumes:
       - .:/workspace
       - ./mariadb-client-no-ssl.cnf:/etc/mysql/conf.d/99-no-ssl.cnf:ro
-      - ../.bench-cache:/cache
       - frappe-home:/home/frappe
     ports:
-      - 8000:8000
-      - 9100:9000
+      - ${WEB_PORT:-8000}:8000
+      - ${SOCKETIO_PORT:-9100}:9000
 
 volumes:
   mariadb-data:
