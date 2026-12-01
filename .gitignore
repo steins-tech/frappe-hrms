@@ -16,8 +16,14 @@ __pycache__/
 .vs
 node_modules
 *debug.log
-hrms/docs/current
 hrms/public/frontend
 hrms/www/hrms.html
 hrms/public/roster
 hrms/www/roster.html
+
+# 本地 bench 源码缓存与 compose 本地配置（不入库）
+.bench-cache/
+docker/.env
+
+# docker 本地环境（本机专属）
+docker/docker-compose.override.yml

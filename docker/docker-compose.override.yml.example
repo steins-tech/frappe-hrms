@@ -1,0 +1,10 @@
+# 本机专属的额外挂载：缓存与仓库源码。
+# Compose 会在存在时自动叠加 docker-compose.override.yml，不需要 -f 额外指定。
+# 没有这份文件（或对应的宿主目录不存在）时，init.sh 会退化为按 *_REPO_URL 现场克隆。
+services:
+  frappe:
+    volumes:
+      # 预置源码缓存（frappe / pypika / gunicorn / erpnext / hrms 的克隆），纯加速，只读挂入
+      - ${BENCH_CACHE_HOST}:/cache:ro
+      # 仓库根（子模块的 .git 是 gitfile，必须挂根），作为源码事实来源
+      - ${REPO_ROOT_HOST}:/repo:ro

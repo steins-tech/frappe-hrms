@@ -1,0 +1,5 @@
+# 容器里跑的脚本必须是 LF，否则 Windows 检出后会报 syntax error near unexpected token $'\r'
+docker/*.sh text eol=lf
+docker/*.yml text eol=lf
+docker/.env.example text eol=lf
+docker/*.cnf text eol=lf
